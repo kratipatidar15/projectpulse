@@ -1,0 +1,58 @@
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.suo
+*.user
+
+# Build artifacts
+**/target/
+**/build/
+**/dist/
+**/*.class
+**/*.jar
+**/*.war
+desktop-agent/dependency-reduced-pom.xml
+
+# Node & Frontend
+**/node_modules/
+**/.npm
+**/.vite
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Logs & temp
+logs/
+*.log
+scratch/
+temp/
+tmp/
+*.tmp
+
+# Environment and sensitive data
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+*.pfx
+
+# Local Desktop Agent runtime data
+projectpulse-agent.properties
+agent_queue.json
+desktop-agent/agent_queue.db
+desktop-agent/agent_cache/
+desktop-agent/logs/
+scripts/tools/
+
+# Hyperledger Fabric runtime artifacts (if generated locally)
+blockchain-network/organizations/peerOrganizations/
+blockchain-network/organizations/ordererOrganizations/
+blockchain-network/channel-artifacts/

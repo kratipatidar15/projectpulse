@@ -1,0 +1,25 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+      settings:
+        web-allow-others: false
+
+projectpulse:
+  seed-demo: true
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:*}
+  admin:
+    initial-email: ${ADMIN_INITIAL_EMAIL:admin@projectpulse.io}
+    initial-password: ${ADMIN_INITIAL_PASSWORD:AdminSecurePass123!}
+    initial-name: ${ADMIN_INITIAL_NAME:System Administrator}
+
+logging:
+  level:
+    io.projectpulse: DEBUG
+

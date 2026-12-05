@@ -1,0 +1,234 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ProjectPulse: Start Backend",
+      "type": "process",
+      "command": "${workspaceFolder}\\scripts\\tools\\apache-maven-3.9.6\\bin\\mvn.cmd",
+      "args": [
+        "-f",
+        "${workspaceFolder}\\backend\\pom.xml",
+        "spring-boot:run"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "projectpulse-backend",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Starting .*Application",
+          "endsPattern": "Started .*Application.*"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false,
+        "focus": false
+      }
+    },
+    {
+      "label": "ProjectPulse: Start Frontend",
+      "type": "process",
+      "command": "npm.cmd",
+      "args": [
+        "run",
+        "dev"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}\\frontend"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "projectpulse-frontend",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "> vite",
+          "endsPattern": "http://localhost:5173/"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false,
+        "focus": false
+      }
+    },
+    {
+      "label": "ProjectPulse: Start Desktop Agent",
+      "dependsOn": "ProjectPulse: Package Desktop Agent",
+      "type": "process",
+      "command": "java",
+      "args": [
+        "-jar",
+        "${workspaceFolder}\\desktop-agent\\target\\projectpulse-desktop-agent-1.0.0.jar"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "projectpulse-agent",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "ProjectPulse Desktop Tracking Agent",
+          "endsPattern": "Cross-Platform Consent-Based Filesystem Telemetry"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false,
+        "focus": false
+      }
+    },
+    {
+      "label": "ProjectPulse: Start Desktop Agent (CLI)",
+      "dependsOn": "ProjectPulse: Package Desktop Agent",
+      "type": "process",
+      "command": "java",
+      "args": [
+        "-jar",
+        "${workspaceFolder}\\desktop-agent\\target\\projectpulse-desktop-agent-1.0.0.jar",
+        "--headless",
+        "--server=http://localhost:8080",
+        "--dir=${workspaceFolder}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ProjectPulse: Run Backend Tests",
+      "type": "process",
+      "command": "${workspaceFolder}\\scripts\\tools\\apache-maven-3.9.6\\bin\\mvn.cmd",
+      "args": [
+        "-f",
+        "${workspaceFolder}\\backend\\pom.xml",
+        "test"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ProjectPulse: Run Agent Tests",
+      "type": "process",
+      "command": "${workspaceFolder}\\scripts\\tools\\apache-maven-3.9.6\\bin\\mvn.cmd",
+      "args": [
+        "-f",
+        "${workspaceFolder}\\desktop-agent\\pom.xml",
+        "test"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ProjectPulse: Build Frontend",
+      "type": "process",
+      "command": "npm.cmd",
+      "args": [
+        "run",
+        "build"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}\\frontend"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ProjectPulse: Package Backend",
+      "type": "process",
+      "command": "${workspaceFolder}\\scripts\\tools\\apache-maven-3.9.6\\bin\\mvn.cmd",
+      "args": [
+        "-f",
+        "${workspaceFolder}\\backend\\pom.xml",
+        "package"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ProjectPulse: Package Desktop Agent",
+      "type": "process",
+      "command": "${workspaceFolder}\\scripts\\tools\\apache-maven-3.9.6\\bin\\mvn.cmd",
+      "args": [
+        "-f",
+        "${workspaceFolder}\\desktop-agent\\pom.xml",
+        "package"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ProjectPulse: Build All",
+      "dependsOn": [
+        "ProjectPulse: Package Backend",
+        "ProjectPulse: Package Desktop Agent",
+        "ProjectPulse: Build Frontend"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "ProjectPulse: Start All Services",
+      "dependsOn": [
+        "ProjectPulse: Start Backend",
+        "ProjectPulse: Start Frontend",
+        "ProjectPulse: Start Desktop Agent"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+  ]
+}

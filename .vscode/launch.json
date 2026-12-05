@@ -1,0 +1,57 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "ProjectPulse: Backend (Debug)",
+      "request": "launch",
+      "mainClass": "io.projectpulse.backend.ProjectPulseApplication",
+      "projectName": "projectpulse-backend",
+      "vmArgs": "-Dspring.profiles.active=dev",
+      "console": "integratedTerminal"
+    },
+    {
+      "type": "java",
+      "name": "ProjectPulse: Desktop Agent (GUI)",
+      "request": "launch",
+      "mainClass": "io.projectpulse.agent.AgentApp",
+      "projectName": "projectpulse-desktop-agent",
+      "console": "integratedTerminal"
+    },
+    {
+      "type": "java",
+      "name": "ProjectPulse: Desktop Agent (CLI)",
+      "request": "launch",
+      "mainClass": "io.projectpulse.agent.AgentApp",
+      "projectName": "projectpulse-desktop-agent",
+      "args": [
+        "--headless",
+        "--server=http://localhost:8080",
+        "--dir=${workspaceFolder}"
+      ],
+      "console": "integratedTerminal"
+    },
+    {
+      "type": "node-terminal",
+      "name": "ProjectPulse: Frontend",
+      "request": "launch",
+      "command": "npm.cmd run dev",
+      "cwd": "${workspaceFolder}\\frontend",
+      "serverReadyAction": {
+        "pattern": "Local:\\s+(https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "ProjectPulse: Backend + Frontend",
+      "configurations": [
+        "ProjectPulse: Backend (Debug)",
+        "ProjectPulse: Frontend"
+      ],
+      "stopAll": true
+    }
+  ]
+}

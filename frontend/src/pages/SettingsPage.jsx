@@ -1,0 +1,335 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { authApi, orgApi } from '../api';
+import { resolveApiOrigin } from '../api/client';
+
+export default function SettingsPage({ onOrgsChanged }) {
+  const { user, activeOrg, switchOrg } = useAuth();
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState('profile');
+
+  // Create org form
+  const [createOrgForm, setCreateOrgForm] = useState({ name: '', description: '' });
+  const [creatingOrg, setCreatingOrg] = useState(false);
+
+  // Org invite & member management
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState('MEMBER');
+  const [orgMembers, setOrgMembers] = useState([]);
+  const [orgSaving, setOrgSaving] = useState(false);
+  const [orgError, setOrgError] = useState('');
+  const [orgSuccess, setOrgSuccess] = useState('');
+
+  const loadProfile = useCallback(() => {
+    authApi.me()
+      .then(r => setProfile(r.data))
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { loadProfile(); }, [loadProfile]);
+
+  const loadOrgMembers = useCallback(() => {
+    if (!activeOrg?.id) return;
+    orgApi.members(activeOrg.id)
+      .then(r => setOrgMembers(r.data?.content || r.data || []))
+      .catch(e => setOrgError(e.message));
+  }, [activeOrg?.id]);
+
+  useEffect(() => {
+    if (tab === 'organization') {
+      loadOrgMembers();
+    }
+  }, [tab, loadOrgMembers]);
+
+  const activeOrgMeta = profile?.organizations?.find(o => o.id === activeOrg?.id);
+  const canManageOrg = activeOrgMeta?.role === 'ORGANIZATION_OWNER' || activeOrgMeta?.role === 'PROJECT_ADMIN';
+  const isOwner = activeOrgMeta?.role === 'ORGANIZATION_OWNER';
+
+  const handleCreateOrg = async (e) => {
+    e.preventDefault();
+    setCreatingOrg(true);
+    setOrgError('');
+    setOrgSuccess('');
+    try {
+      const resp = await orgApi.create(createOrgForm);
+      const createdOrg = resp.data;
+      setCreateOrgForm({ name: '', description: '' });
+      const sw = await authApi.switchOrg(createdOrg.id);
+      switchOrg(sw.data);
+      loadProfile();
+      if (onOrgsChanged) onOrgsChanged();
+      setOrgSuccess(`Created and switched to "${createdOrg.name}".`);
+    } catch (err) {
+      setOrgError(err.message);
+    } finally {
+      setCreatingOrg(false);
+    }
+  };
+
+  const handleInvite = async (e) => {
+    e.preventDefault();
+    if (!activeOrg?.id) return;
+    setOrgSaving(true);
+    setOrgError('');
+    setOrgSuccess('');
+    try {
+      await orgApi.invite(activeOrg.id, { email: inviteEmail, role: inviteRole });
+      setOrgSuccess(`Added/invited ${inviteEmail} as ${inviteRole}.`);
+      setInviteEmail('');
+      loadOrgMembers();
+    } catch (e) {
+      setOrgError(e.message);
+    } finally {
+      setOrgSaving(false);
+    }
+  };
+
+  const handleRoleChange = async (userId, newRole) => {
+    setOrgError('');
+    setOrgSuccess('');
+    try {
+      await orgApi.updateRole(activeOrg.id, userId, newRole);
+      setOrgMembers(mems => mems.map(m => (m.userId || m.id) === userId ? { ...m, role: newRole } : m));
+      setOrgSuccess('Member role updated.');
+    } catch (e) {
+      setOrgError(e.message);
+    }
+  };
+
+  const handleRemoveMember = async (userId, name) => {
+    if (!confirm(`Remove ${name} from ${activeOrg.name}?`)) return;
+    setOrgError('');
+    setOrgSuccess('');
+    try {
+      await orgApi.removeMember(activeOrg.id, userId);
+      setOrgMembers(mems => mems.filter(m => (m.userId || m.id) !== userId));
+      setOrgSuccess(`Removed ${name} from organization.`);
+    } catch (e) {
+      setOrgError(e.message);
+    }
+  };
+
+  const roleColors = { ORGANIZATION_OWNER: 'badge-verified', PROJECT_ADMIN: 'badge-pending', MEMBER: 'badge-modify', VIEWER: 'badge-unavailable' };
+  const liveBackendUrl = resolveApiOrigin() || 'http://localhost:8080';
+
+  return (
+    <div className="page-container">
+      <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: 24 }}>Settings</h2>
+
+      <div style={{ display: 'flex', gap: 4, marginBottom: 24, background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: 4, width: 'fit-content', border: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+        {[
+          { id: 'profile', label: '👤 Profile' },
+          { id: 'organization', label: '🏢 Organization' },
+          { id: 'agent', label: '🖥️ Desktop Agent' },
+        ].map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)} style={{
+            padding: '7px 18px', borderRadius: 8, border: 'none', cursor: 'pointer',
+            background: tab === t.id ? 'var(--primary)' : 'transparent',
+            color: tab === t.id ? '#fff' : 'var(--text-secondary)',
+            fontWeight: 600, fontSize: '0.875rem', transition: 'all 0.15s'
+          }}>{t.label}</button>
+        ))}
+      </div>
+
+      {tab === 'profile' && (
+        <div className="glass-card" style={{ maxWidth: 600 }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 20 }}>Account Profile</h3>
+          {loading ? (
+            <div style={{ color: 'var(--text-muted)' }}>Loading…</div>
+          ) : error ? (
+            <div style={{ color: '#f87171' }}>{error}</div>
+          ) : profile ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 24, padding: '18px', background: 'rgba(255,255,255,0.03)', borderRadius: 10 }}>
+                <div className="user-avatar" style={{ width: 56, height: 56, fontSize: '1.4rem' }}>
+                  {profile.fullName?.charAt(0)?.toUpperCase()}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{profile.fullName}</div>
+                  <div style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>{profile.email}</div>
+                  <span className={`badge ${profile.systemRole === 'PLATFORM_ADMIN' ? 'badge-mismatched' : 'badge-pending'}`} style={{ marginTop: 6, display: 'inline-flex' }}>
+                    {profile.systemRole}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+                  Organizations
+                </div>
+                {(profile.organizations || []).map(org => (
+                  <div key={org.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 600, flex: 1 }}>{org.name}</span>
+                    <span className="code-pill" style={{ fontSize: '0.72rem' }}>{org.slug}</span>
+                    <span className={`badge ${roleColors[org.role] || 'badge-unavailable'}`}>{org.role}</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ marginTop: 20, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Member since: {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : '—'}
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
+
+      {tab === 'organization' && (
+        <div className="settings-org-grid">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {canManageOrg && (
+              <div className="glass-card">
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Invite / Add Member</h3>
+                {orgError && <div style={{ color: '#f87171', marginBottom: 10, fontSize: '0.82rem' }}>{orgError}</div>}
+                {orgSuccess && <div style={{ color: 'var(--success)', marginBottom: 10, fontSize: '0.82rem' }}>✅ {orgSuccess}</div>}
+                <form onSubmit={handleInvite}>
+                  <div className="form-group">
+                    <label className="form-label">Email Address</label>
+                    <input type="email" className="form-input" placeholder="teammate@company.com"
+                      value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} required />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Role</label>
+                    <select className="form-select" value={inviteRole} onChange={e => setInviteRole(e.target.value)}>
+                      <option value="MEMBER">MEMBER (Assigned projects only)</option>
+                      <option value="PROJECT_ADMIN">PROJECT_ADMIN (Manage projects & invite)</option>
+                      <option value="VIEWER">VIEWER (Read-only access)</option>
+                    </select>
+                  </div>
+                  <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={orgSaving}>
+                    {orgSaving ? 'Adding…' : 'Add / Invite Member'}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            <div className="glass-card">
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Create New Organization</h3>
+              {!canManageOrg && orgError && <div style={{ color: '#f87171', marginBottom: 10, fontSize: '0.82rem' }}>{orgError}</div>}
+              {!canManageOrg && orgSuccess && <div style={{ color: 'var(--success)', marginBottom: 10, fontSize: '0.82rem' }}>✅ {orgSuccess}</div>}
+              <form onSubmit={handleCreateOrg}>
+                <div className="form-group">
+                  <label className="form-label">Organization Name</label>
+                  <input type="text" className="form-input" placeholder="Engineering Team"
+                    value={createOrgForm.name} onChange={e => setCreateOrgForm(f => ({ ...f, name: e.target.value }))} required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Description (optional)</label>
+                  <input type="text" className="form-input" placeholder="Workspace purpose"
+                    value={createOrgForm.description} onChange={e => setCreateOrgForm(f => ({ ...f, description: e.target.value }))} />
+                </div>
+                <button type="submit" className="btn btn-secondary" style={{ width: '100%' }} disabled={creatingOrg}>
+                  {creatingOrg ? 'Creating…' : '+ Create Workspace'}
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div className="glass-card">
+            <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>
+              {activeOrg?.name} — Members ({orgMembers.length})
+            </h3>
+            {orgMembers.length === 0 ? (
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No members loaded.</div>
+            ) : (
+              orgMembers.map(m => {
+                const uid = m.userId || m.id;
+                const isSelf = uid === user?.id;
+                const isOrgOwnerRow = m.role === 'ORGANIZATION_OWNER';
+                return (
+                  <div key={uid} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+                    <div className="user-avatar" style={{ width: 32, height: 32, fontSize: '0.78rem' }}>
+                      {m.userFullName?.charAt(0)?.toUpperCase() || 'U'}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 140 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                        {m.userFullName} {isSelf && <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>(You)</span>}
+                      </div>
+                      <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                        {m.userEmail} {m.status === 'INVITED' ? '· Pending registration' : ''}
+                      </div>
+                    </div>
+                    {isOwner && !isOrgOwnerRow ? (
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <select
+                          className="form-select"
+                          style={{ width: 140, fontSize: '0.75rem', padding: '4px 6px' }}
+                          value={m.role}
+                          onChange={e => handleRoleChange(uid, e.target.value)}
+                        >
+                          <option value="PROJECT_ADMIN">PROJECT_ADMIN</option>
+                          <option value="MEMBER">MEMBER</option>
+                          <option value="VIEWER">VIEWER</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          style={{ fontSize: '0.72rem', padding: '4px 8px' }}
+                          onClick={() => handleRemoveMember(uid, m.userFullName || m.userEmail)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <span className={`badge ${roleColors[m.role] || 'badge-unavailable'}`}>{m.role}</span>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'agent' && (
+        <div className="glass-card" style={{ maxWidth: 720 }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 20 }}>Desktop Tracking Agent Setup</h3>
+          <div style={{ marginBottom: 20 }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.7 }}>
+              The ProjectPulse Desktop Agent runs on each team member's computer, monitors an explicitly authorized local folder,
+              and sends filesystem metadata (relative path, size, event type, timestamp) to this backend.
+              <strong> File contents are never read or uploaded.</strong>
+            </p>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: 18, marginBottom: 16 }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+              Step 1 — Server URL for Your Team
+            </div>
+            <div className="code-pill" style={{ display: 'block', padding: '10px 14px', fontSize: '0.8rem' }}>
+              {liveBackendUrl}
+            </div>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: 18, marginBottom: 16 }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+              Step 2 — Build & Launch GUI Mode
+            </div>
+            <div className="code-pill" style={{ display: 'block', padding: '10px 14px', fontSize: '0.8rem', lineHeight: 1.6 }}>
+              cd desktop-agent<br/>
+              mvn package -DskipTests<br/>
+              java -jar target/projectpulse-desktop-agent-1.0.0.jar
+            </div>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: 18, marginBottom: 16 }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+              Step 3 — Headless / CLI Mode
+            </div>
+            <div className="code-pill" style={{ display: 'block', padding: '10px 14px', fontSize: '0.8rem', lineHeight: 1.6, wordBreak: 'break-all' }}>
+              java -jar target/projectpulse-desktop-agent-1.0.0.jar \<br/>
+              &nbsp;&nbsp;--headless \<br/>
+              &nbsp;&nbsp;--server={liveBackendUrl} \<br/>
+              &nbsp;&nbsp;--dir=/path/to/your/project
+            </div>
+          </div>
+
+          <div style={{ background: 'rgba(14,165,233,0.08)', border: '1px solid rgba(14,165,233,0.3)', borderRadius: 8, padding: '10px 14px', fontSize: '0.82rem', color: '#7dd3fc' }}>
+            ℹ️ Sign in inside the Desktop Agent using your own ProjectPulse email and password, choose your Organization and Project, select a local folder, and grant monitoring consent.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
