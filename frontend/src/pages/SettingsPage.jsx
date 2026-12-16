@@ -43,12 +43,15 @@ export default function SettingsPage({ onOrgsChanged }) {
 
   useEffect(() => { loadProfile(); }, [loadProfile]);
 
+  const resolvedOrgId = activeOrg?.id || profile?.organizations?.[0]?.id;
+  const resolvedOrgName = activeOrg?.name || profile?.organizations?.[0]?.name || 'Active Workspace';
+
   const loadOrgMembers = useCallback(() => {
-    if (!activeOrg?.id) return;
-    orgApi.members(activeOrg.id)
+    if (!resolvedOrgId) return;
+    orgApi.members(resolvedOrgId)
       .then(r => setOrgMembers(r.data?.content || r.data || []))
       .catch(e => setOrgError(e.message));
-  }, [activeOrg?.id]);
+  }, [resolvedOrgId]);
 
   useEffect(() => {
     if (tab === 'organization') {
@@ -56,9 +59,8 @@ export default function SettingsPage({ onOrgsChanged }) {
     }
   }, [tab, loadOrgMembers]);
 
-  const activeOrgMeta = profile?.organizations?.find(o => o.id === activeOrg?.id);
-  const canManageOrg = activeOrgMeta?.role === 'ORGANIZATION_OWNER' || activeOrgMeta?.role === 'PROJECT_ADMIN';
-  const isOwner = activeOrgMeta?.role === 'ORGANIZATION_OWNER';
+  const activeOrgMeta = profile?.organizations?.find(o => Number(o.id) === Number(resolvedOrgId));
+  const isOwner = activeOrgMeta?.role === 'ORGANIZATION_OWNER' || user?.systemRole === 'PLATFORM_ADMIN';
 
   const handleCreateOrg = async (e) => {
     e.preventDefault();
@@ -83,12 +85,12 @@ export default function SettingsPage({ onOrgsChanged }) {
 
   const handleInvite = async (e) => {
     e.preventDefault();
-    if (!activeOrg?.id) return;
+    if (!resolvedOrgId) return;
     setOrgSaving(true);
     setOrgError('');
     setOrgSuccess('');
     try {
-      await orgApi.invite(activeOrg.id, { email: inviteEmail, role: inviteRole });
+      await orgApi.invite(resolvedOrgId, { email: inviteEmail, role: inviteRole });
       setOrgSuccess(`Added/invited ${inviteEmail} as ${inviteRole}.`);
       setInviteEmail('');
       loadOrgMembers();
@@ -103,7 +105,7 @@ export default function SettingsPage({ onOrgsChanged }) {
     setOrgError('');
     setOrgSuccess('');
     try {
-      await orgApi.updateRole(activeOrg.id, userId, newRole);
+      await orgApi.updateRole(resolvedOrgId, userId, newRole);
       setOrgMembers(mems => mems.map(m => (m.userId || m.id) === userId ? { ...m, role: newRole } : m));
       setOrgSuccess('Member role updated.');
     } catch (e) {
@@ -112,11 +114,11 @@ export default function SettingsPage({ onOrgsChanged }) {
   };
 
   const handleRemoveMember = async (userId, name) => {
-    if (!confirm(`Remove ${name} from ${activeOrg.name}?`)) return;
+    if (!confirm(`Remove ${name} from ${resolvedOrgName}?`)) return;
     setOrgError('');
     setOrgSuccess('');
     try {
-      await orgApi.removeMember(activeOrg.id, userId);
+      await orgApi.removeMember(resolvedOrgId, userId);
       setOrgMembers(mems => mems.filter(m => (m.userId || m.id) !== userId));
       setOrgSuccess(`Removed ${name} from organization.`);
     } catch (e) {
@@ -190,9 +192,9 @@ export default function SettingsPage({ onOrgsChanged }) {
       {tab === 'organization' && (
         <div className="settings-org-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {canManageOrg && (
+            {resolvedOrgId && (
               <div className="glass-card">
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Invite / Add Member</h3>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Invite / Add Organization Member</h3>
                 {orgError && <div style={{ color: '#f87171', marginBottom: 10, fontSize: '0.82rem' }}>{orgError}</div>}
                 {orgSuccess && <div style={{ color: 'var(--success)', marginBottom: 10, fontSize: '0.82rem' }}>✅ {orgSuccess}</div>}
                 <form onSubmit={handleInvite}>
@@ -218,8 +220,6 @@ export default function SettingsPage({ onOrgsChanged }) {
 
             <div className="glass-card">
               <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Create New Organization</h3>
-              {!canManageOrg && orgError && <div style={{ color: '#f87171', marginBottom: 10, fontSize: '0.82rem' }}>{orgError}</div>}
-              {!canManageOrg && orgSuccess && <div style={{ color: 'var(--success)', marginBottom: 10, fontSize: '0.82rem' }}>✅ {orgSuccess}</div>}
               <form onSubmit={handleCreateOrg}>
                 <div className="form-group">
                   <label className="form-label">Organization Name</label>
@@ -240,7 +240,7 @@ export default function SettingsPage({ onOrgsChanged }) {
 
           <div className="glass-card">
             <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>
-              {activeOrg?.name} — Members ({orgMembers.length})
+              {resolvedOrgName} — Organization Members ({orgMembers.length})
             </h3>
             {orgMembers.length === 0 ? (
               <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No members loaded.</div>
