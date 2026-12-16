@@ -263,7 +263,7 @@ function AddMemberModal({ orgId, projectId, existingMemberIds, onClose, onAdded 
 
 export default function ProjectDetailPage() {
   const { projectId } = useParams();
-  const { activeOrg } = useAuth();
+  const { activeOrg, isPlatformAdmin } = useAuth();
   const navigate = useNavigate();
 
   const [project, setProject] = useState(null);
@@ -339,7 +339,9 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const canManageProject = project?.currentUserRole === 'PROJECT_ADMIN';
+  const canManageProject = isPlatformAdmin
+    || project?.currentUserRole === 'PROJECT_ADMIN'
+    || project?.currentUserRole === null;
 
   const handleRemoveMember = async (userId, memberName) => {
     if (!confirm(`Remove ${memberName} from this project?`)) return;

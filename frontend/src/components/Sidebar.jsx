@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { to: '/activity', icon: '📊', label: 'Activity' },
   { to: '/collaboration', icon: '💬', label: 'Collaboration' },
   { to: '/blockchain', icon: '🔗', label: 'Blockchain' },
+  { to: '/settings?tab=organization', icon: '👥', label: 'Team & Org' },
   { to: '/settings', icon: '⚙️', label: 'Settings' },
 ];
 

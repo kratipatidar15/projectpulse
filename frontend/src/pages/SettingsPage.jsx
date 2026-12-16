@@ -1,14 +1,26 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authApi, orgApi } from '../api';
 import { resolveApiOrigin } from '../api/client';
 
 export default function SettingsPage({ onOrgsChanged }) {
   const { user, activeOrg, switchOrg } = useAuth();
+  const location = useLocation();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('profile');
+  const [tab, setTab] = useState(() => {
+    const q = new URLSearchParams(location.search).get('tab');
+    return q === 'organization' || q === 'agent' ? q : 'profile';
+  });
+
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get('tab');
+    if (q === 'organization' || q === 'agent' || q === 'profile') {
+      setTab(q);
+    }
+  }, [location.search]);
 
   // Create org form
   const [createOrgForm, setCreateOrgForm] = useState({ name: '', description: '' });
