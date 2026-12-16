@@ -337,6 +337,25 @@ export default function SettingsPage({ onOrgsChanged }) {
                   <span className={`badge ${inv.status === 'ACCEPTED' ? 'badge-verified' : inv.status === 'PENDING' ? 'badge-pending' : 'badge-unavailable'}`}>
                     {inv.status}
                   </span>
+                  {inv.status === 'PENDING' && inv.acceptUrl && (
+                    <>
+                      <button type="button" className="btn btn-secondary btn-sm" style={{ fontSize: '0.72rem', padding: '4px 8px' }}
+                        onClick={() => {
+                          navigator.clipboard.writeText(inv.acceptUrl);
+                          setMsg(`Invitation link copied for ${inv.email}`);
+                        }}>
+                        Copy Link
+                      </button>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(`You're invited to join ${activeOrg?.name || 'our workspace'} on ProjectPulse as ${inv.role}. Accept here: ${inv.acceptUrl}`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-secondary btn-sm"
+                        style={{ fontSize: '0.72rem', padding: '4px 8px', textDecoration: 'none' }}>
+                        WhatsApp
+                      </a>
+                    </>
+                  )}
                   {(inv.status === 'PENDING' || inv.status === 'EXPIRED') && (
                     <button type="button" className="btn btn-secondary btn-sm" style={{ fontSize: '0.72rem', padding: '4px 8px' }}
                       onClick={() => handleResendInvitation(inv.id)}>
