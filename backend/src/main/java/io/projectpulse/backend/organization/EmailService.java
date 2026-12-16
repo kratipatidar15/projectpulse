@@ -35,6 +35,9 @@ public class EmailService {
     @Value("${SMTP_PASSWORD:}")
     private String smtpPassword;
 
+    @Value("${BREVO_API_KEY:}")
+    private String brevoApiKey;
+
     @Value("${RESEND_API_KEY:}")
     private String resendApiKey;
 
@@ -51,6 +54,11 @@ public class EmailService {
         this.objectMapper = objectMapper;
     }
 
+    public boolean isBrevoConfigured() {
+        return brevoApiKey != null && !brevoApiKey.isBlank()
+                && emailFrom != null && !emailFrom.isBlank();
+    }
+
     public boolean isSmtpConfigured() {
         return smtpUsername != null && !smtpUsername.isBlank()
                 && smtpPassword != null && !smtpPassword.isBlank();
@@ -61,7 +69,7 @@ public class EmailService {
     }
 
     public boolean isConfigured() {
-        return isSmtpConfigured() || isResendConfigured();
+        return isBrevoConfigured() || isResendConfigured() || isSmtpConfigured();
     }
 
     public EmailResult sendInvitationEmail(String toEmail,
@@ -71,17 +79,61 @@ public class EmailService {
                                            String role,
                                            String acceptUrl) {
         if (!isConfigured()) {
-            logger.warn("Email provider not configured (SMTP_USERNAME/SMTP_PASSWORD and RESEND_API_KEY missing). Invitation email to {} was NOT sent.", toEmail);
-            return new EmailResult(false, "Email provider not configured on server (set SMTP_USERNAME & SMTP_PASSWORD).");
+            logger.warn("Email provider not configured (BREVO_API_KEY/RESEND_API_KEY/SMTP missing). Invitation email to {} was NOT sent.", toEmail);
+            return new EmailResult(false, "Email provider not configured on server (set BREVO_API_KEY & EMAIL_FROM).");
         }
 
         String subject = "You're invited to join " + organizationName + " on ProjectPulse";
         String html = buildInvitationHtml(inviterName, inviterEmail, organizationName, role, acceptUrl);
 
-        if (isSmtpConfigured()) {
-            return sendViaSmtp(toEmail, subject, html);
+        if (isBrevoConfigured()) {
+            return sendViaBrevo(toEmail, subject, html);
         }
-        return sendViaResend(toEmail, subject, html);
+        if (isResendConfigured()) {
+            return sendViaResend(toEmail, subject, html);
+        }
+        return sendViaSmtp(toEmail, subject, html);
+    }
+
+    private EmailResult sendViaBrevo(String toEmail, String subject, String html) {
+        try {
+            String rawFrom = emailFrom.trim();
+            String senderEmail = rawFrom;
+            String senderName = "ProjectPulse";
+            if (rawFrom.contains("<") && rawFrom.contains(">")) {
+                int lt = rawFrom.indexOf('<');
+                int gt = rawFrom.indexOf('>');
+                senderName = rawFrom.substring(0, lt).trim();
+                senderEmail = rawFrom.substring(lt + 1, gt).trim();
+            }
+
+            Map<String, Object> body = Map.of(
+                    "sender", Map.of("name", senderName.isEmpty() ? "ProjectPulse" : senderName, "email", senderEmail),
+                    "to", List.of(Map.of("email", toEmail)),
+                    "subject", subject,
+                    "htmlContent", html
+            );
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
+                    .header("api-key", brevoApiKey.trim())
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .timeout(Duration.ofSeconds(10))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                logger.info("Invitation email sent via Brevo HTTPS API to {}", toEmail);
+                return new EmailResult(true, "Invitation email sent to " + toEmail);
+            }
+            logger.error("Brevo API error (HTTP {}): {}", response.statusCode(), response.body());
+            return new EmailResult(false, "Brevo API returned HTTP " + response.statusCode());
+        } catch (Exception ex) {
+            logger.error("Brevo email delivery failed for {}: {}", toEmail, ex.getMessage());
+            return new EmailResult(false, "Brevo email delivery failed: " + ex.getMessage());
+        }
     }
 
     private EmailResult sendViaSmtp(String toEmail, String subject, String html) {
