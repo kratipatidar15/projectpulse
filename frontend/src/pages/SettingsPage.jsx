@@ -87,9 +87,27 @@ export default function SettingsPage({ onOrgsChanged }) {
     }
   };
 
-  const handleInvite = async (e) => {
+  const handleDirectAdd = async (e) => {
     e.preventDefault();
-    if (!resolvedOrgId) return;
+    if (!resolvedOrgId || !inviteEmail) return;
+    setOrgSaving(true);
+    setOrgError('');
+    setOrgSuccess('');
+    try {
+      await orgApi.addMember(resolvedOrgId, { email: inviteEmail, role: inviteRole });
+      setOrgSuccess(`Added ${inviteEmail} directly to ${activeOrg?.name || 'organization'} as ${inviteRole}.`);
+      setInviteEmail('');
+      loadOrgMembers();
+    } catch (e) {
+      setOrgError(e.message);
+    } finally {
+      setOrgSaving(false);
+    }
+  };
+
+  const handleInvite = async (e) => {
+    if (e) e.preventDefault();
+    if (!resolvedOrgId || !inviteEmail) return;
     setOrgSaving(true);
     setOrgError('');
     setOrgSuccess('');
@@ -226,7 +244,7 @@ export default function SettingsPage({ onOrgsChanged }) {
                 <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Invite / Add Organization Member</h3>
                 {orgError && <div style={{ color: '#f87171', marginBottom: 10, fontSize: '0.82rem' }}>{orgError}</div>}
                 {orgSuccess && <div style={{ color: 'var(--success)', marginBottom: 10, fontSize: '0.82rem' }}>✅ {orgSuccess}</div>}
-                <form onSubmit={handleInvite}>
+                <form onSubmit={handleDirectAdd}>
                   <div className="form-group">
                     <label className="form-label">Email Address</label>
                     <input type="email" className="form-input" placeholder="teammate@company.com"
@@ -240,9 +258,14 @@ export default function SettingsPage({ onOrgsChanged }) {
                       <option value="VIEWER">VIEWER (Read-only access)</option>
                     </select>
                   </div>
-                  <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={orgSaving}>
-                    {orgSaving ? 'Adding…' : 'Add / Invite Member'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="submit" className="btn btn-primary" style={{ flex: 1, minWidth: 150 }} disabled={orgSaving}>
+                      {orgSaving ? 'Adding…' : 'Add Registered User'}
+                    </button>
+                    <button type="button" className="btn btn-secondary" style={{ flex: 1, minWidth: 150 }} disabled={orgSaving} onClick={handleInvite}>
+                      Create Invite Link
+                    </button>
+                  </div>
                 </form>
               </div>
             )}
