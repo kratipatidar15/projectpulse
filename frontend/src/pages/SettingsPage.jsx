@@ -30,6 +30,7 @@ export default function SettingsPage({ onOrgsChanged }) {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('MEMBER');
   const [orgMembers, setOrgMembers] = useState([]);
+  const [invitations, setInvitations] = useState([]);
   const [orgSaving, setOrgSaving] = useState(false);
   const [orgError, setOrgError] = useState('');
   const [orgSuccess, setOrgSuccess] = useState('');
@@ -51,6 +52,9 @@ export default function SettingsPage({ onOrgsChanged }) {
     orgApi.members(resolvedOrgId)
       .then(r => setOrgMembers(r.data?.content || r.data || []))
       .catch(e => setOrgError(e.message));
+    orgApi.invitations(resolvedOrgId)
+      .then(r => setInvitations(r.data || []))
+      .catch(() => setInvitations([]));
   }, [resolvedOrgId]);
 
   useEffect(() => {
@@ -90,14 +94,39 @@ export default function SettingsPage({ onOrgsChanged }) {
     setOrgError('');
     setOrgSuccess('');
     try {
-      await orgApi.invite(resolvedOrgId, { email: inviteEmail, role: inviteRole });
-      setOrgSuccess(`Added/invited ${inviteEmail} as ${inviteRole}.`);
+      const resp = await orgApi.sendInvitation(resolvedOrgId, { email: inviteEmail, role: inviteRole });
+      setOrgSuccess(resp.message || `Invitation created for ${inviteEmail}.`);
       setInviteEmail('');
       loadOrgMembers();
     } catch (e) {
       setOrgError(e.message);
     } finally {
       setOrgSaving(false);
+    }
+  };
+
+  const handleResendInvitation = async (invId) => {
+    setOrgError('');
+    setOrgSuccess('');
+    try {
+      const resp = await orgApi.resendInvitation(resolvedOrgId, invId);
+      setOrgSuccess(resp.message || 'Invitation resent.');
+      loadOrgMembers();
+    } catch (e) {
+      setOrgError(e.message);
+    }
+  };
+
+  const handleCancelInvitation = async (invId) => {
+    if (!confirm('Cancel this pending invitation?')) return;
+    setOrgError('');
+    setOrgSuccess('');
+    try {
+      await orgApi.cancelInvitation(resolvedOrgId, invId);
+      setOrgSuccess('Invitation cancelled.');
+      loadOrgMembers();
+    } catch (e) {
+      setOrgError(e.message);
     }
   };
 
@@ -289,6 +318,39 @@ export default function SettingsPage({ onOrgsChanged }) {
                   </div>
                 );
               })
+            )}
+
+            <h4 style={{ fontSize: '0.92rem', fontWeight: 700, marginTop: 22, marginBottom: 10 }}>
+              Invitations ({invitations.length})
+            </h4>
+            {invitations.length === 0 ? (
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>No invitations sent yet.</div>
+            ) : (
+              invitations.map(inv => (
+                <div key={inv.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1, minWidth: 150 }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.83rem' }}>{inv.email}</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      Role: {inv.role} · Expires: {inv.expiresAt ? new Date(inv.expiresAt).toLocaleDateString() : '—'}
+                    </div>
+                  </div>
+                  <span className={`badge ${inv.status === 'ACCEPTED' ? 'badge-verified' : inv.status === 'PENDING' ? 'badge-pending' : 'badge-unavailable'}`}>
+                    {inv.status}
+                  </span>
+                  {(inv.status === 'PENDING' || inv.status === 'EXPIRED') && (
+                    <button type="button" className="btn btn-secondary btn-sm" style={{ fontSize: '0.72rem', padding: '4px 8px' }}
+                      onClick={() => handleResendInvitation(inv.id)}>
+                      Resend
+                    </button>
+                  )}
+                  {inv.status === 'PENDING' && (
+                    <button type="button" className="btn btn-danger btn-sm" style={{ fontSize: '0.72rem', padding: '4px 8px' }}
+                      onClick={() => handleCancelInvitation(inv.id)}>
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              ))
             )}
           </div>
         </div>

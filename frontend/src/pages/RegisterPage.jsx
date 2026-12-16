@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { authApi } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 export default function RegisterPage() {
-  const [form, setForm] = useState({ fullName: '', email: '', password: '', organizationName: '' });
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const prefillEmail = params.get('email') || '';
+  const redirectParam = params.get('redirect');
+  const safeRedirect = redirectParam && redirectParam.startsWith('/') ? redirectParam : '/dashboard';
+
+  const [form, setForm] = useState({ fullName: '', email: prefillEmail, password: '', organizationName: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -21,7 +27,7 @@ export default function RegisterPage() {
     try {
       const resp = await authApi.register(form);
       login(resp.data);
-      navigate('/dashboard', { replace: true });
+      navigate(safeRedirect, { replace: true });
     } catch (err) {
       setError(err.message || 'Registration failed. Please try again.');
     } finally {

@@ -17,6 +17,12 @@ export const orgApi = {
   update: (id, data) => api.put(`/api/organizations/${id}`, data),
   members: (id) => api.get(`/api/organizations/${id}/members`),
   invite: (id, data) => api.post(`/api/organizations/${id}/members`, data),
+  sendInvitation: (id, data) => api.post(`/api/organizations/${id}/invitations`, data),
+  invitations: (id) => api.get(`/api/organizations/${id}/invitations`),
+  resendInvitation: (orgId, invId) => api.post(`/api/organizations/${orgId}/invitations/${invId}/resend`),
+  cancelInvitation: (orgId, invId) => api.delete(`/api/organizations/${orgId}/invitations/${invId}`),
+  previewInvitation: (token) => api.get(`/api/invitations/${token}`),
+  acceptInvitation: (token) => api.post(`/api/invitations/${token}/accept`),
   updateRole: (orgId, userId, role) => api.patch(`/api/organizations/${orgId}/members/${userId}/role`, { role }),
   removeMember: (orgId, userId) => api.delete(`/api/organizations/${orgId}/members/${userId}`),
 };

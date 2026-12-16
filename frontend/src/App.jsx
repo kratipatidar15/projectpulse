@@ -16,6 +16,7 @@ import CollaborationPage from './pages/CollaborationPage';
 import BlockchainPage from './pages/BlockchainPage';
 import SettingsPage from './pages/SettingsPage';
 import AdminPage from './pages/AdminPage';
+import AcceptInvitationPage from './pages/AcceptInvitationPage';
 
 import { authApi } from './api';
 
@@ -44,6 +45,7 @@ function AppLayout() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -93,6 +95,7 @@ function AppLayout() {
             <Route path="/admin" element={
               <ProtectedRoute adminOnly><AdminPage /></ProtectedRoute>
             } />
+            <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
             <Route path="/login" element={<Navigate to="/dashboard" replace />} />
             <Route path="/register" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

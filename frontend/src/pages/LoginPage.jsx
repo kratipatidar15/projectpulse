@@ -11,7 +11,9 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const expired = new URLSearchParams(location.search).get('expired');
-  const from = location.state?.from?.pathname || '/dashboard';
+  const redirectParam = new URLSearchParams(location.search).get('redirect');
+  const safeRedirect = redirectParam && redirectParam.startsWith('/') ? redirectParam : null;
+  const from = safeRedirect || location.state?.from?.pathname || '/dashboard';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
