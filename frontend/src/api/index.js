@@ -16,6 +16,7 @@ export const orgApi = {
   get: (id) => api.get(`/api/organizations/${id}`),
   update: (id, data) => api.put(`/api/organizations/${id}`, data),
   members: (id) => api.get(`/api/organizations/${id}/members`),
+  addMember: (id, data) => api.post(`/api/organizations/${id}/members`, data),
   invite: (id, data) => api.post(`/api/organizations/${id}/members`, data),
   sendInvitation: (id, data) => api.post(`/api/organizations/${id}/invitations`, data),
   invitations: (id) => api.get(`/api/organizations/${id}/invitations`),
